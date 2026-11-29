@@ -23,10 +23,33 @@ const grid=new THREE.GridHelper(29,29,0x31517b,0x273b5b); grid.position.y=-.115;
 const ring=new THREE.Mesh(new THREE.TorusGeometry(14.7,.22,10,96),new THREE.MeshStandardMaterial({color:0x45baff,emissive:0x1674d9,emissiveIntensity:1.6,metalness:.7,roughness:.25})); ring.rotation.x=Math.PI/2; ring.position.y=.12; arena.add(ring);
 for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const p=new THREE.Mesh(new THREE.CylinderGeometry(.42,.58,2.4,8),mat(0x35445d,.5));p.position.set(Math.cos(a)*14.25,1,Math.sin(a)*14.25);p.castShadow=true;arena.add(p);const cap=new THREE.Mesh(new THREE.SphereGeometry(.48,12,8),mat(0x54c8ff,.3,0x1265b8));cap.position.set(p.position.x,2.25,p.position.z);arena.add(cap)}
 for(let i=0;i<36;i++){const a=i/36*Math.PI*2;const dot=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),mat(0x8beaff,.25,0x39aaff));dot.position.set(Math.cos(a)*12.7,.04,Math.sin(a)*12.7);arena.add(dot)}
-const player=new THREE.Group(); scene.add(player);
-const body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,.65,5,10),mat(0x57b9ff,.35,0x124d9b,.35)); body.position.y=.82; body.castShadow=true; player.add(body);
-const visor=new THREE.Mesh(new THREE.SphereGeometry(.38,16,10),mat(0xc9f6ff,.2,0x58caff,.55)); visor.scale.set(1,.48,.65); visor.position.set(0,1.28,-.18); player.add(visor);
-const core=new THREE.Mesh(new THREE.SphereGeometry(.19,12,8),mat(0xffd27a,.25,0xff9d32)); core.position.y=.82; player.add(core);
+function buildFighter(kind='hero',boss=false){
+ const root=new THREE.Group(),hero=kind==='hero',scale=boss?1.38:1;
+ const primary=hero?0x267dc0:boss?0x6d253e:0x9b3156,edge=hero?0x8beaff:boss?0xffa05d:0xff7898;
+ const armor=mat(primary,.34,hero?0x082b56:0x390b20,.48),dark=mat(hero?0x172b46:0x321727,.5,0,.25),glow=mat(edge,.22,hero?0x168bd0:0xc52c55,.35);
+ const sphere=(r,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;root.add(o);return o};
+ const limb=(r1,r2,h,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.CapsuleGeometry(r1,h,4,8),m);o.position.set(x,y,z);o.castShadow=true;root.add(o);return o};
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.55,5,12),armor);torso.position.y=1.05;torso.scale.set(1.05,1,.72);torso.castShadow=true;root.add(torso);
+ const chest=new THREE.Mesh(new THREE.BoxGeometry(.48,.36,.13),glow);chest.position.set(0,1.12,-.29);chest.castShadow=true;root.add(chest);
+ sphere(.29,armor,0,1.82,-.015,1,.94,.9);
+ const face=sphere(.205,dark,0,1.82,-.245,1,.68,.32);
+ sphere(.19,glow,0,1.88,-.32,.9,.16,.22);
+ sphere(.1,mat(0xffffff,.18,0x7adfff),0,1.89,-.39,.8,.24,.18);
+ sphere(.22,armor,-.43,1.37,0,1,.8,1);sphere(.22,armor,.43,1.37,0,1,.8,1);
+ const armL=limb(.13,.15,.46,dark,-.49,.94,0),armR=limb(.13,.15,.46,dark,.49,.94,0);
+ sphere(.16,glow,-.5,.67,-.03);sphere(.16,glow,.5,.67,-.03);
+ const legL=limb(.16,.18,.48,armor,-.2,.36,0),legR=limb(.16,.18,.48,armor,.2,.36,0);
+ sphere(.19,dark,-.2,.13,-.08,1,.55,1.35);sphere(.19,dark,.2,.13,-.08,1,.55,1.35);
+ if(hero){
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.075,.62,.09),glow);blade.position.set(.62,.85,-.16);blade.rotation.z=-.22;root.add(blade);
+  const muzzle=new THREE.Mesh(new THREE.ConeGeometry(.1,.23,8),mat(0xdffaff,.2,0x54dfff));muzzle.position.set(.62,1.2,-.18);muzzle.rotation.x=-Math.PI/2;root.add(muzzle);
+ }else{
+  sphere(.13,glow,0,1.05,-.36,1.2,1.3,.5);
+  for(let k=-1;k<=1;k+=2){const horn=new THREE.Mesh(new THREE.ConeGeometry(.105,.32,7),glow);horn.position.set(k*.22,2.12,.02);horn.rotation.z=-k*.35;root.add(horn)}
+ }
+ root.scale.setScalar(scale);root.userData={torso,armL,armR,legL,legR};return root;
+}
+const player=buildFighter('hero'); scene.add(player);
 const playerGlow=new THREE.PointLight(0x36aaff,2.2,5); playerGlow.position.y=1.2; player.add(playerGlow);
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.85,24),new THREE.MeshBasicMaterial({color:0x020611,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.08;player.add(shadow);
 const projectiles=[],enemies=[],gems=[],effects=[];
@@ -37,7 +60,7 @@ const keys={}; let joyX=0,joyY=0,joyPointer=null;
 const $=s=>document.querySelector(s);
 function hud(){ $('#hp').textContent=Math.ceil(hp)+'/'+maxHp;$('#hpFill').style.width=(hp/maxHp*100)+'%';$('#xp').textContent=xp+'/'+nextXp;$('#xpFill').style.width=(xp/nextXp*100)+'%';$('#level').textContent=level;$('#kills').textContent=kills;$('#wave').textContent=wave;$('#clock').textContent=Math.floor(elapsed/60).toString().padStart(2,'0')+':'+Math.floor(elapsed%60).toString().padStart(2,'0');}
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1500)}
-function addEnemy(boss=false){const a=Math.random()*Math.PI*2,r=14.1;const g=new THREE.Group();const size=boss?1.12:.52+Math.random()*.16;const shell=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),mat(boss?0xff7b45:0xd64d70,.42,boss?0x9b2717:0x5b122e,.15));shell.position.y=size; shell.castShadow=true;g.add(shell);const eye=new THREE.Mesh(new THREE.SphereGeometry(size*.22,10,8),mat(0xffd8a1,.25,0xff5b28));eye.position.set(0,size*1.12,-size*.78);g.add(eye);const glow=new THREE.PointLight(boss?0xff572b:0xe83268,boss?2.8:1,3.5);glow.position.y=size;g.add(glow);g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(g);const hpBase=boss?360:38+wave*8;enemies.push({mesh:g,hp:hpBase,maxHp:hpBase,speed:(boss?1.35:1.55+Math.random()*.45)+wave*.035,damage:boss?22:9,boss,hit:0,id:++enemyId});}
+function addEnemy(boss=false){const a=Math.random()*Math.PI*2,r=14.1;const g=buildFighter('enemy',boss);g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(g);const hpBase=boss?360:38+wave*8;enemies.push({mesh:g,hp:hpBase,maxHp:hpBase,speed:(boss?1.2:1.55+Math.random()*.45)+wave*.035,damage:boss?22:9,boss,hit:0,id:++enemyId});}
 function burst(pos,color=0x5ecbff){for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),new THREE.MeshBasicMaterial({color}));m.position.copy(pos);scene.add(m);effects.push({mesh:m,life:.35,v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4)})}}
 function dropGem(pos){const g=new THREE.Mesh(gemGeo,mat(0x6ef4d4,.22,0x18bba0,.3));g.position.copy(pos);g.position.y=.45;scene.add(g);gems.push({mesh:g,value:1})}
 function removeEnemy(index){const e=enemies[index];burst(e.mesh.position,e.boss?0xffa05a:0xf15b8b);dropGem(e.mesh.position);scene.remove(e.mesh);enemies.splice(index,1);kills++;if(e.boss)toast('БОСС ПОВЕРЖЕН!');hud()}
@@ -62,9 +85,9 @@ function update(dt){
  const spawnGap=Math.max(.42,1.55-wave*.085);if(spawnClock>spawnGap){spawnClock=0;addEnemy(false);if(wave>=8&&Math.random()<.16)addEnemy(false)}
  const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
  const iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joyY;
- const v=new THREE.Vector3(ix,0,iz);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,moveSpeed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-13.1,13.1);player.position.z=THREE.MathUtils.clamp(player.position.z,-13.1,13.1);if(v.lengthSq()>.01){player.rotation.y=Math.atan2(v.x,v.z);body.position.y=.82+Math.sin(elapsed*13)*.07}
+ const v=new THREE.Vector3(ix,0,iz);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,moveSpeed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-13.1,13.1);player.position.z=THREE.MathUtils.clamp(player.position.z,-13.1,13.1);if(v.lengthSq()>.01){player.rotation.y=Math.atan2(v.x,v.z);player.userData.torso.position.y=1.05+Math.sin(elapsed*13)*.045;player.userData.legL.rotation.x=Math.sin(elapsed*13)*.42;player.userData.legR.rotation.x=-Math.sin(elapsed*13)*.42;player.userData.armL.rotation.x=-Math.sin(elapsed*13)*.3;player.userData.armR.rotation.x=Math.sin(elapsed*13)*.3}else{player.userData.legL.rotation.x*=.8;player.userData.legR.rotation.x*=.8;player.userData.armL.rotation.x*=.8;player.userData.armR.rotation.x*=.8}
  if(shotClock>fireRate){shotClock=0;fire()}
- for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];const dir=player.position.clone().sub(e.mesh.position);dir.y=0;const dist=dir.length();if(dist>1.45){dir.normalize();e.mesh.position.addScaledVector(dir,e.speed*dt);e.mesh.rotation.y=Math.atan2(dir.x,dir.z)}else{e.hit-=dt;if(e.hit<=0){takeDamage(e.damage);e.hit=1.05}}}
+ for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];const dir=player.position.clone().sub(e.mesh.position);dir.y=0;const dist=dir.length();if(dist>1.45){dir.normalize();e.mesh.position.addScaledVector(dir,e.speed*dt);e.mesh.rotation.y=Math.atan2(dir.x,dir.z);e.mesh.userData.legL.rotation.x=Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.legR.rotation.x=-Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.armL.rotation.x=-Math.sin(elapsed*9+e.id)*.22;e.mesh.userData.armR.rotation.x=Math.sin(elapsed*9+e.id)*.22}else{e.hit-=dt;if(e.hit<=0){takeDamage(e.damage);e.hit=1.05}}}
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.mesh.position.addScaledVector(p.velocity,dt);p.life-=dt;let hit=-1;for(let j=0;j<enemies.length;j++){if(p.mesh.position.distanceTo(enemies[j].mesh.position.clone().add(new THREE.Vector3(0,.65,0)))<.72){hit=j;break}}if(hit>=0){const e=enemies[hit];e.hp-=p.damage;burst(p.mesh.position,0x8deaff);if(e.hp<=0)removeEnemy(hit);scene.remove(p.mesh);projectiles.splice(i,1)}else if(p.life<=0){scene.remove(p.mesh);projectiles.splice(i,1)}}
  for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.mesh.rotation.y+=dt*2.5;const d=player.position.distanceTo(g.mesh.position);if(d<4.2){g.mesh.position.lerp(player.position.clone().add(new THREE.Vector3(0,.5,0)),Math.min(1,dt*4.5))}if(d<.85){scene.remove(g.mesh);gems.splice(i,1);xp++;if(xp>=nextXp){levelUp();break}}}
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;e.mesh.position.addScaledVector(e.v,dt);e.v.y-=8*dt;if(e.life<=0){scene.remove(e.mesh);effects.splice(i,1)}}
