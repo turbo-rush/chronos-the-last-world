@@ -58,15 +58,15 @@ const clock=new THREE.Clock();
 function update(dt){
  if(!started||paused||dead)return;
  elapsed+=dt;spawnClock+=dt;shotClock+=dt;
- const desiredWave=1+Math.floor(elapsed/32);if(desiredWave>wave){wave=desiredWave;toast('ВОЛНА '+wave+' · ВРАГОВ БОЛЬШЕ');}
- const spawnGap=Math.max(.42,1.55-wave*.085);if(spawnClock>spawnGap){spawnClock=0;addEnemy(false);if(wave%5===0&&Math.floor(elapsed/32)>0&&Math.abs(elapsed%32)<1.5&&!enemies.some(e=>e.boss))addEnemy(true)}
+ const desiredWave=1+Math.floor(elapsed/32);if(desiredWave>wave){wave=desiredWave;toast('ВОЛНА '+wave+' · ВРАГОВ БОЛЬШЕ');if(wave%5===0){addEnemy(true);toast('БОСС ВЫШЕЛ НА АРЕНУ!')}}
+ const spawnGap=Math.max(.42,1.55-wave*.085);if(spawnClock>spawnGap){spawnClock=0;addEnemy(false);if(wave>=8&&Math.random()<.16)addEnemy(false)}
  const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
  const iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joyY;
  const v=new THREE.Vector3(ix,0,iz);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,moveSpeed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-13.1,13.1);player.position.z=THREE.MathUtils.clamp(player.position.z,-13.1,13.1);if(v.lengthSq()>.01){player.rotation.y=Math.atan2(v.x,v.z);body.position.y=.82+Math.sin(elapsed*13)*.07}
  if(shotClock>fireRate){shotClock=0;fire()}
  for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];const dir=player.position.clone().sub(e.mesh.position);dir.y=0;const dist=dir.length();if(dist>1.45){dir.normalize();e.mesh.position.addScaledVector(dir,e.speed*dt);e.mesh.rotation.y=Math.atan2(dir.x,dir.z)}else{e.hit-=dt;if(e.hit<=0){takeDamage(e.damage);e.hit=1.05}}}
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.mesh.position.addScaledVector(p.velocity,dt);p.life-=dt;let hit=-1;for(let j=0;j<enemies.length;j++){if(p.mesh.position.distanceTo(enemies[j].mesh.position.clone().add(new THREE.Vector3(0,.65,0)))<.72){hit=j;break}}if(hit>=0){const e=enemies[hit];e.hp-=p.damage;burst(p.mesh.position,0x8deaff);if(e.hp<=0)removeEnemy(hit);scene.remove(p.mesh);projectiles.splice(i,1)}else if(p.life<=0){scene.remove(p.mesh);projectiles.splice(i,1)}}
- for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.mesh.rotation.y+=dt*2.5;const d=player.position.distanceTo(g.mesh.position);if(d<4.2){g.mesh.position.lerp(player.position.clone().add(new THREE.Vector3(0,.5,0)),Math.min(1,dt*4.5))}if(d<.85){scene.remove(g.mesh);gems.splice(i,1);xp++;if(xp>=nextXp)levelUp()}}
+ for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.mesh.rotation.y+=dt*2.5;const d=player.position.distanceTo(g.mesh.position);if(d<4.2){g.mesh.position.lerp(player.position.clone().add(new THREE.Vector3(0,.5,0)),Math.min(1,dt*4.5))}if(d<.85){scene.remove(g.mesh);gems.splice(i,1);xp++;if(xp>=nextXp){levelUp();break}}}
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;e.mesh.position.addScaledVector(e.v,dt);e.v.y-=8*dt;if(e.life<=0){scene.remove(e.mesh);effects.splice(i,1)}}
  hud();
 }
