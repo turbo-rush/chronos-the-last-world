@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
 
 const mount=document.querySelector('#world');
@@ -50,6 +52,25 @@ function buildFighter(kind='hero',boss=false){
  root.scale.setScalar(scale);root.userData={torso,armL,armR,legL,legR};return root;
 }
 const player=buildFighter('hero'); scene.add(player);
+const characterLoader=new GLTFLoader();
+let characterAsset=null;
+function installRiggedCharacter(root,kind='hero',boss=false){
+ if(!characterAsset)return;
+ const model=cloneSkeleton(characterAsset.scene);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();if(kind!=='hero'&&o.material.color)o.material.color.multiply(new THREE.Color(boss?0x9b4055:0xb84b69));}}});
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),height=Math.max(.01,bounds.max.y-bounds.min.y);
+ model.scale.setScalar((boss?2.45:2.05)/height);model.position.y=-bounds.min.y*model.scale.y;
+ root.clear();root.add(model);
+ const mixer=new THREE.AnimationMixer(model),clips=characterAsset.animations;
+ const idle=clips.find(c=>c.name.toLowerCase()==='idle')||clips[0];
+ const run=clips.find(c=>c.name.toLowerCase()==='run')||clips.find(c=>c.name.toLowerCase()==='walk')||idle;
+ const idleAction=idle?mixer.clipAction(idle):null,runAction=run?mixer.clipAction(run):null;
+ if(idleAction)idleAction.play();
+ root.userData={mixer,idleAction,runAction,activeAction:idleAction,usingRig:true};
+}
+characterLoader.load('https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Soldier.glb',gltf=>{characterAsset=gltf;installRiggedCharacter(player,'hero');for(const e of enemies)installRiggedCharacter(e.mesh,'enemy',e.boss);},undefined,error=>console.warn('Character model could not be loaded:',error));
+
 const playerGlow=new THREE.PointLight(0x36aaff,2.2,5); playerGlow.position.y=1.2; player.add(playerGlow);
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.85,24),new THREE.MeshBasicMaterial({color:0x020611,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.08;player.add(shadow);
 const projectiles=[],enemies=[],gems=[],effects=[];
@@ -85,12 +106,13 @@ function update(dt){
  const spawnGap=Math.max(.42,1.55-wave*.085);if(spawnClock>spawnGap){spawnClock=0;addEnemy(false);if(wave>=8&&Math.random()<.16)addEnemy(false)}
  const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
  const iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joyY;
- const v=new THREE.Vector3(ix,0,iz);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,moveSpeed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-13.1,13.1);player.position.z=THREE.MathUtils.clamp(player.position.z,-13.1,13.1);if(v.lengthSq()>.01){player.rotation.y=Math.atan2(v.x,v.z);player.userData.torso.position.y=1.05+Math.sin(elapsed*13)*.045;player.userData.legL.rotation.x=Math.sin(elapsed*13)*.42;player.userData.legR.rotation.x=-Math.sin(elapsed*13)*.42;player.userData.armL.rotation.x=-Math.sin(elapsed*13)*.3;player.userData.armR.rotation.x=Math.sin(elapsed*13)*.3}else{player.userData.legL.rotation.x*=.8;player.userData.legR.rotation.x*=.8;player.userData.armL.rotation.x*=.8;player.userData.armR.rotation.x*=.8}
+ const v=new THREE.Vector3(ix,0,iz);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,moveSpeed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-13.1,13.1);player.position.z=THREE.MathUtils.clamp(player.position.z,-13.1,13.1);const moving=v.lengthSq()>.01;if(moving)player.rotation.y=Math.atan2(v.x,v.z);if(player.userData.usingRig){const next=moving?player.userData.runAction:player.userData.idleAction;if(next&&next!==player.userData.activeAction){player.userData.activeAction?.fadeOut(.16);next.reset().fadeIn(.16).play();player.userData.activeAction=next;}}else if(moving){player.userData.torso.position.y=1.05+Math.sin(elapsed*13)*.045;player.userData.legL.rotation.x=Math.sin(elapsed*13)*.42;player.userData.legR.rotation.x=-Math.sin(elapsed*13)*.42;player.userData.armL.rotation.x=-Math.sin(elapsed*13)*.3;player.userData.armR.rotation.x=Math.sin(elapsed*13)*.3}else{player.userData.legL.rotation.x*=.8;player.userData.legR.rotation.x*=.8;player.userData.armL.rotation.x*=.8;player.userData.armR.rotation.x*=.8}
  if(shotClock>fireRate){shotClock=0;fire()}
- for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];const dir=player.position.clone().sub(e.mesh.position);dir.y=0;const dist=dir.length();if(dist>1.45){dir.normalize();e.mesh.position.addScaledVector(dir,e.speed*dt);e.mesh.rotation.y=Math.atan2(dir.x,dir.z);e.mesh.userData.legL.rotation.x=Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.legR.rotation.x=-Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.armL.rotation.x=-Math.sin(elapsed*9+e.id)*.22;e.mesh.userData.armR.rotation.x=Math.sin(elapsed*9+e.id)*.22}else{e.hit-=dt;if(e.hit<=0){takeDamage(e.damage);e.hit=1.05}}}
+ for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];const dir=player.position.clone().sub(e.mesh.position);dir.y=0;const dist=dir.length();if(dist>1.45){dir.normalize();e.mesh.position.addScaledVector(dir,e.speed*dt);e.mesh.rotation.y=Math.atan2(dir.x,dir.z);if(e.mesh.userData.usingRig){const a=e.mesh.userData.runAction;if(a&&e.mesh.userData.activeAction!==a){e.mesh.userData.activeAction?.fadeOut(.15);a.reset().fadeIn(.15).play();e.mesh.userData.activeAction=a;}}else{e.mesh.userData.legL.rotation.x=Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.legR.rotation.x=-Math.sin(elapsed*9+e.id)*.38;e.mesh.userData.armL.rotation.x=-Math.sin(elapsed*9+e.id)*.22;e.mesh.userData.armR.rotation.x=Math.sin(elapsed*9+e.id)*.22}}else{e.hit-=dt;if(e.hit<=0){takeDamage(e.damage);e.hit=1.05}}}
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.mesh.position.addScaledVector(p.velocity,dt);p.life-=dt;let hit=-1;for(let j=0;j<enemies.length;j++){if(p.mesh.position.distanceTo(enemies[j].mesh.position.clone().add(new THREE.Vector3(0,.65,0)))<.72){hit=j;break}}if(hit>=0){const e=enemies[hit];e.hp-=p.damage;burst(p.mesh.position,0x8deaff);if(e.hp<=0)removeEnemy(hit);scene.remove(p.mesh);projectiles.splice(i,1)}else if(p.life<=0){scene.remove(p.mesh);projectiles.splice(i,1)}}
  for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.mesh.rotation.y+=dt*2.5;const d=player.position.distanceTo(g.mesh.position);if(d<4.2){g.mesh.position.lerp(player.position.clone().add(new THREE.Vector3(0,.5,0)),Math.min(1,dt*4.5))}if(d<.85){scene.remove(g.mesh);gems.splice(i,1);xp++;if(xp>=nextXp){levelUp();break}}}
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;e.mesh.position.addScaledVector(e.v,dt);e.v.y-=8*dt;if(e.life<=0){scene.remove(e.mesh);effects.splice(i,1)}}
+ for(const actor of [player,...enemies.map(e=>e.mesh)])actor.userData.mixer?.update(dt);
  hud();
 }
 function render(){requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.04);update(dt);const target=new THREE.Vector3(player.position.x,0,player.position.z);const camTarget=new THREE.Vector3(target.x,24,target.z+21);camera.position.lerp(camTarget,.08);camera.lookAt(target);renderer.render(scene,camera)}
