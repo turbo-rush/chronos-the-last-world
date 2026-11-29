@@ -61,7 +61,7 @@ function installRiggedCharacter(root,kind='hero',boss=false){
  model.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(model),height=Math.max(.01,bounds.max.y-bounds.min.y);
  model.scale.setScalar((boss?2.45:2.05)/height);model.position.y=-bounds.min.y*model.scale.y;
- root.clear();root.add(model);
+ root.clear();root.add(model);if(root===player){root.add(playerGlow);root.add(shadow);}
  const mixer=new THREE.AnimationMixer(model),clips=characterAsset.animations;
  const idle=clips.find(c=>c.name.toLowerCase()==='idle')||clips[0];
  const run=clips.find(c=>c.name.toLowerCase()==='run')||clips.find(c=>c.name.toLowerCase()==='walk')||idle;
@@ -81,7 +81,7 @@ const keys={}; let joyX=0,joyY=0,joyPointer=null;
 const $=s=>document.querySelector(s);
 function hud(){ $('#hp').textContent=Math.ceil(hp)+'/'+maxHp;$('#hpFill').style.width=(hp/maxHp*100)+'%';$('#xp').textContent=xp+'/'+nextXp;$('#xpFill').style.width=(xp/nextXp*100)+'%';$('#level').textContent=level;$('#kills').textContent=kills;$('#wave').textContent=wave;$('#clock').textContent=Math.floor(elapsed/60).toString().padStart(2,'0')+':'+Math.floor(elapsed%60).toString().padStart(2,'0');}
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1500)}
-function addEnemy(boss=false){const a=Math.random()*Math.PI*2,r=14.1;const g=buildFighter('enemy',boss);g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(g);const hpBase=boss?360:38+wave*8;enemies.push({mesh:g,hp:hpBase,maxHp:hpBase,speed:(boss?1.2:1.55+Math.random()*.45)+wave*.035,damage:boss?22:9,boss,hit:0,id:++enemyId});}
+function addEnemy(boss=false){const a=Math.random()*Math.PI*2,r=14.1;const g=buildFighter('enemy',boss);g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(g);if(characterAsset)installRiggedCharacter(g,'enemy',boss);const hpBase=boss?360:38+wave*8;enemies.push({mesh:g,hp:hpBase,maxHp:hpBase,speed:(boss?1.2:1.55+Math.random()*.45)+wave*.035,damage:boss?22:9,boss,hit:0,id:++enemyId});}
 function burst(pos,color=0x5ecbff){for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),new THREE.MeshBasicMaterial({color}));m.position.copy(pos);scene.add(m);effects.push({mesh:m,life:.35,v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4)})}}
 function dropGem(pos){const g=new THREE.Mesh(gemGeo,mat(0x6ef4d4,.22,0x18bba0,.3));g.position.copy(pos);g.position.y=.45;scene.add(g);gems.push({mesh:g,value:1})}
 function removeEnemy(index){const e=enemies[index];burst(e.mesh.position,e.boss?0xffa05a:0xf15b8b);dropGem(e.mesh.position);scene.remove(e.mesh);enemies.splice(index,1);kills++;if(e.boss)toast('БОСС ПОВЕРЖЕН!');hud()}
