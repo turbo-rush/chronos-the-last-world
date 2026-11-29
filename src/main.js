@@ -69,7 +69,8 @@ function installRiggedCharacter(root,kind='hero',boss=false){
  if(idleAction)idleAction.play();
  root.userData={mixer,idleAction,runAction,activeAction:idleAction,usingRig:true};
 }
-characterLoader.load('https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/Soldier.glb',gltf=>{characterAsset=gltf;installRiggedCharacter(player,'hero');for(const e of enemies)installRiggedCharacter(e.mesh,'enemy',e.boss);},undefined,error=>console.warn('Character model could not be loaded:',error));
+characterLoader.setCrossOrigin('anonymous');
+characterLoader.load('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/models/gltf/Soldier.glb',gltf=>{characterAsset=gltf;installRiggedCharacter(player,'hero');for(const e of enemies)installRiggedCharacter(e.mesh,'enemy',e.boss);console.info('CHRONOS character rig loaded:',gltf.animations.map(a=>a.name));if(!started)$('#startBtn').textContent='НАЧАТЬ БОЙ →';},progress=>{if(progress.total>0)console.info('Character model:',Math.round(progress.loaded/progress.total*100)+'%')},error=>{console.error('Character model could not be loaded; procedural fallback remains active.',error);toast('МОДЕЛЬ ПЕРСОНАЖА НЕДОСТУПНА')});
 
 const playerGlow=new THREE.PointLight(0x36aaff,2.2,5); playerGlow.position.y=1.2; player.add(playerGlow);
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.85,24),new THREE.MeshBasicMaterial({color:0x020611,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.08;player.add(shadow);
